@@ -93,3 +93,4 @@ When implementing:
 - Design for Kubernetes deployment from the start
 - Implement pluggable backends for Cache and Message Queue
 - Support both gRPC and REST API surfaces
+- Start with implementing some fakes and tests first
