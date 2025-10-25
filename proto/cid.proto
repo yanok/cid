@@ -1,0 +1,172 @@
+syntax = "proto3";
+
+package cid.v1;
+
+option go_package = "github.com/ilya-yanok/cid/pkg/api/v1;apiv1";
+
+// CId API service
+service CIdAPI {
+  // Execute Bazel commands for a project at a specific commit
+  rpc Exec(ExecRequest) returns (ExecResponse);
+
+  // Cancel running executions
+  rpc Cancel(CancelRequest) returns (CancelResponse);
+
+  // Poll for execution results
+  rpc Poll(PollRequest) returns (PollResponse);
+
+  // Wait for a single execution to complete (streaming)
+  rpc Wait(WaitRequest) returns (stream WaitResponse);
+}
+
+// Command type for Bazel operations
+enum CommandType {
+  COMMAND_TYPE_UNSPECIFIED = 0;
+  COMMAND_TYPE_BUILD = 1;
+  COMMAND_TYPE_TEST = 2;
+}
+
+// A single Bazel command to execute
+message Command {
+  // Type of command (build or test)
+  CommandType type = 1;
+
+  // Additional Bazel options
+  repeated string options = 2;
+
+  // List of targets to build/test
+  repeated string targets = 3;
+}
+
+// Request to execute Bazel commands
+message ExecRequest {
+  // Project name
+  string project = 1;
+
+  // Git commit ID to checkout
+  string commit = 2;
+
+  // List of commands to execute
+  repeated Command commands = 3;
+}
+
+// Execution status
+enum ExecutionStatus {
+  EXECUTION_STATUS_UNSPECIFIED = 0;
+  EXECUTION_STATUS_QUEUED = 1;
+  EXECUTION_STATUS_RUNNING = 2;
+  EXECUTION_STATUS_SUCCESS = 3;
+  EXECUTION_STATUS_FAILURE = 4;
+  EXECUTION_STATUS_CANCELLED = 5;
+}
+
+// Result of a Bazel command execution
+message ExecutionResult {
+  // Exit code from Bazel
+  int32 exit_code = 1;
+
+  // Stdout from the execution
+  string stdout = 2;
+
+  // Stderr from the execution
+  string stderr = 3;
+
+  // Duration of execution in milliseconds
+  int64 duration_ms = 4;
+
+  // Worker that executed the command
+  string worker_id = 5;
+
+  // Timestamp when execution started
+  int64 start_time = 6;
+
+  // Timestamp when execution finished
+  int64 end_time = 7;
+}
+
+// Response entry for exec request
+message ExecResponseEntry {
+  // Index of the command in the request
+  int32 command_index = 1;
+
+  oneof result {
+    // Cached result from previous execution
+    ExecutionResult cached_result = 2;
+
+    // Execution ID for newly scheduled or running execution
+    string execution_id = 3;
+  }
+
+  // Current status of the execution
+  ExecutionStatus status = 4;
+}
+
+// Response from exec request
+message ExecResponse {
+  repeated ExecResponseEntry entries = 1;
+}
+
+// Request to cancel executions
+message CancelRequest {
+  // List of execution IDs to cancel
+  repeated string execution_ids = 1;
+}
+
+// Result of a cancel operation for a single execution
+message CancelResult {
+  // Execution ID
+  string execution_id = 1;
+
+  // Whether the cancellation was successful
+  bool success = 2;
+
+  // Error message if cancellation failed
+  string error = 3;
+}
+
+// Response from cancel request
+message CancelResponse {
+  repeated CancelResult results = 1;
+}
+
+// Request to poll for execution results
+message PollRequest {
+  // List of execution IDs to poll
+  repeated string execution_ids = 1;
+}
+
+// Result for a single polled execution
+message PollResult {
+  // Execution ID
+  string execution_id = 1;
+
+  // Current status
+  ExecutionStatus status = 2;
+
+  // Result if execution is finished
+  optional ExecutionResult result = 3;
+}
+
+// Response from poll request
+message PollResponse {
+  repeated PollResult results = 1;
+}
+
+// Request to wait for an execution
+message WaitRequest {
+  // Execution ID to wait for
+  string execution_id = 1;
+}
+
+// Streaming response from wait request
+message WaitResponse {
+  // Current status
+  ExecutionStatus status = 1;
+
+  // Partial or complete output (streamed as it becomes available)
+  string stdout = 2;
+  string stderr = 3;
+
+  // Final result when execution completes
+  optional ExecutionResult result = 4;
+}
